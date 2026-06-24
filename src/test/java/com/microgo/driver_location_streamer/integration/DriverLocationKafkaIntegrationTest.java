@@ -13,9 +13,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.listener.MessageListenerContainer;
+import org.springframework.kafka.test.utils.ContainerTestUtils;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -52,8 +55,14 @@ class DriverLocationKafkaIntegrationTest {
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
 
+    @Autowired
+    private KafkaListenerEndpointRegistry kafkaListenerEndpointRegistry;
+
     @Value("${kafka.topics.rider-location}")
     private String riderLocationTopic;
+
+    @Value("${kafka.listeners.driver-location-streamer.id}")
+    private String driverLocationListenerId;
 
     @DynamicPropertySource
     static void registerContainerProperties(DynamicPropertyRegistry registry) {
@@ -62,13 +71,26 @@ class DriverLocationKafkaIntegrationTest {
 
     @Test
     void consumesDriverLocationFromKafkaAndBroadcastsIt() throws Exception {
+        // Fully populated so the handler's enrichment (driverIdentifier /
+        // providerIdentifier / driverDisplayId backfill) is a no-op and the
+        // broadcast event equals what we sent. Enrichment itself is covered by
+        // DriverLocationStreamHandlerTest.
         DriverLocationUpdatedEvent payload = DriverLocationUpdatedEvent.builder()
                 .driverId("driver-kafka-1")
+                .driverIdentifier("driver-kafka-1")
                 .providerIdentifier("driver-kafka-1")
+                .driverDisplayId("DRV-DRIVER-KAFKA-1")
                 .status("CRUISING")
                 .latitude(51.5074)
                 .longitude(-0.1278)
                 .build();
+
+        // Avoid the auto.offset.reset=latest race: ensure the consumer is assigned
+        // its partition before producing, otherwise the record is written first and
+        // skipped past, and the broadcast never happens.
+        MessageListenerContainer container =
+                kafkaListenerEndpointRegistry.getListenerContainer(driverLocationListenerId);
+        ContainerTestUtils.waitForAssignment(container, 1);
 
         kafkaTemplate.send(
                         riderLocationTopic,

@@ -13,9 +13,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.listener.MessageListenerContainer;
+import org.springframework.kafka.test.utils.ContainerTestUtils;
 import org.springframework.messaging.converter.MappingJackson2MessageConverter;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
@@ -64,8 +67,14 @@ class DriverLocationWebSocketContainerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private KafkaListenerEndpointRegistry kafkaListenerEndpointRegistry;
+
     @Value("${kafka.topics.rider-location}")
     private String riderLocationTopic;
+
+    @Value("${kafka.listeners.driver-location-streamer.id}")
+    private String driverLocationListenerId;
 
     @DynamicPropertySource
     static void registerContainerProperties(DynamicPropertyRegistry registry) {
@@ -97,13 +106,25 @@ class DriverLocationWebSocketContainerTest {
             }
         });
 
+        // Fully populated so the handler's enrichment is a no-op and the event
+        // received over STOMP equals what we sent (enrichment is covered by
+        // DriverLocationStreamHandlerTest).
         DriverLocationUpdatedEvent payload = DriverLocationUpdatedEvent.builder()
                 .driverId("driver-ws-1")
+                .driverIdentifier("driver-ws-1")
                 .providerIdentifier("driver-ws-1")
+                .driverDisplayId("DRV-DRIVER-WS-1")
                 .status("CRUISING")
                 .latitude(51.5090)
                 .longitude(-0.1180)
                 .build();
+
+        // Ensure the consumer is assigned its partition (auto.offset.reset=latest
+        // would otherwise skip a record produced before assignment) and give the
+        // STOMP subscription time to register before broadcasting.
+        MessageListenerContainer container =
+                kafkaListenerEndpointRegistry.getListenerContainer(driverLocationListenerId);
+        ContainerTestUtils.waitForAssignment(container, 1);
 
         kafkaTemplate.send(
                         riderLocationTopic,
