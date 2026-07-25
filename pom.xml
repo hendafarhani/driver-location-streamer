@@ -109,17 +109,28 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- Unit tests (*Test / *Tests) run here in the test phase. -->
+            <!-- Unit tests (*Test / *Tests) run here in the test phase.
+                 Surefire auto-consumes the `argLine` property set by jacoco:prepare-agent,
+                 so coverage already worked without config. We set it explicitly with the
+                 late-evaluated @{argLine} form as good practice: it makes the JaCoCo wiring
+                 obvious and stays correct if custom JVM args are ever appended. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine}</argLine>
+                </configuration>
             </plugin>
-            <!-- Integration tests (*IT) run here in the integration-test/verify phases. -->
+            <!-- Integration tests (*IT) run here in the integration-test/verify phases.
+                 @{argLine} is Failsafe's late (execution-time) property expansion, resolved
+                 after jacoco:prepare-agent has set `argLine`. Plain ${argLine} also worked
+                 here (it re-resolves at execution time), but @{argLine} is the JaCoCo-
+                 documented, future-proof form. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
                 <configuration>
-                    <argLine>${argLine}</argLine>
+                    <argLine>@{argLine}</argLine>
                 </configuration>
                 <executions>
                     <execution>
