@@ -8,7 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
         "spring.cloud.discovery.enabled=false",
         "eureka.client.enabled=false"
 })
-class DriverLocationStreamerApplicationTests {
+class DriverLocationStreamerApplicationIT {
 
     @Test
     void contextLoads() {
