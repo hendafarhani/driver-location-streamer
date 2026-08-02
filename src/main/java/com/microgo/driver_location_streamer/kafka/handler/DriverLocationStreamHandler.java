@@ -19,7 +19,7 @@ public class DriverLocationStreamHandler {
 
     @KafkaListener(
             id = "${kafka.listeners.driver-location-streamer.id}",
-            topics = "${kafka.topics.rider-location}",
+            topics = "${microgo.topics.driver-location-updated}",
             groupId = "${kafka.consumers.driver-location-streamer.group-id}",
             containerFactory = "riderLocationListenerFactory"
     )
