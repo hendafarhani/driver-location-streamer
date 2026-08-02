@@ -58,7 +58,7 @@ class DriverLocationKafkaIT {
     @Autowired
     private KafkaListenerEndpointRegistry kafkaListenerEndpointRegistry;
 
-    @Value("${kafka.topics.rider-location}")
+    @Value("${microgo.topics.driver-location-updated}")
     private String riderLocationTopic;
 
     @Value("${kafka.listeners.driver-location-streamer.id}")
